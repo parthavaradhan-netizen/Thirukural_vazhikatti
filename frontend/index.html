@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>திருக்குறள் வழிகாட்டி | Valluvar AI</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Vue 3 -->
+  <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Mukta+Malar:wght@400;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap');
+    body {
+      font-family: 'Plus Jakarta Sans', 'Mukta Malar', sans-serif;
+    }
+  </style>
+</head>
+<body class="bg-slate-900 text-slate-100 min-h-screen py-10 px-4">
+  <div id="app" class="max-w-3xl mx-auto">
+    
+    <!-- Header -->
+    <header class="text-center mb-10">
+      <div class="inline-block p-3 rounded-2xl bg-amber-500/10 border border-amber-500/20 text-3xl mb-3">📜</div>
+      <h1 class="text-3xl sm:text-4xl font-bold tracking-tight text-white mb-2">திருக்குறள் வழிகாட்டி</h1>
+      <p class="text-slate-400 text-sm sm:text-base">Timeless Wisdom for Modern Situations • Powered by Local RAG</p>
+    </header>
+
+    <!-- Input Form Card -->
+    <div class="bg-slate-800/60 backdrop-blur border border-slate-700/60 rounded-2xl p-6 mb-8 shadow-xl">
+      <label class="block text-sm font-semibold text-slate-300 mb-2">
+        Describe your situation or dilemma / உங்கள் சூழ்நிலையை விவரிக்கவும்:
+      </label>
+      <textarea
+        v-model="situation"
+        :disabled="loading"
+        rows="4"
+        placeholder="e.g., I'm procrastinating on an important deadline and feeling demotivated..."
+        class="w-full bg-slate-900/80 border border-slate-700 rounded-xl p-4 text-slate-100 placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-amber-500/50 focus:border-amber-500 transition-all text-sm sm:text-base disabled:opacity-50"
+      ></textarea>
+
+      <!-- Preset Suggestions -->
+      <div class="flex flex-wrap gap-2 mt-3 mb-5">
+        <span class="text-xs text-slate-400 py-1">Try:</span>
+        <button
+          v-for="prompt in samplePrompts"
+          :key="prompt"
+          @click="situation = prompt"
+          type="button"
+          class="text-xs px-2.5 py-1 rounded-full bg-slate-700/60 hover:bg-slate-700 text-slate-300 border border-slate-600/40 transition"
+        >
+          {{ prompt }}
+        </button>
+      </div>
+
+      <!-- Action Button -->
+      <button
+        @click="fetchGuidance"
+        :disabled="loading || !situation.trim()"
+        class="w-full py-3.5 px-6 rounded-xl font-semibold bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-slate-950 transition-all shadow-lg shadow-amber-500/20 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+      >
+        <span v-if="loading" class="animate-spin inline-block w-4 h-4 border-2 border-slate-950 border-t-transparent rounded-full"></span>
+        <span>{{ loading ? 'ஞானத்தைத் தேடுகிறது (Retrieving wisdom)...' : 'வழிகாட்டுக (Get Guidance)' }}</span>
+      </button>
+
+      <!-- Error Message -->
+      <div v-if="error" class="mt-4 p-4 rounded-xl bg-red-500/10 border border-red-500/20 text-red-400 text-sm">
+        {{ error }}
+      </div>
+    </div>
+
+    <!-- Results Section -->
+    <div v-if="response" class="space-y-6">
+      
+      <!-- Retrieved Kurals -->
+      <div>
+        <h2 class="text-lg font-semibold text-slate-200 mb-3 flex items-center gap-2">
+          <span>📖</span> பொருத்தமான திருக்குறள் (Retrieved Verses)
+        </h2>
+        <div class="grid gap-4">
+          <div
+            v-for="kural in response.kurals"
+            :key="kural.kural_no"
+            class="bg-slate-800/40 border border-slate-700/50 rounded-xl p-5 hover:border-slate-600 transition"
+          >
+            <div class="flex items-center justify-between mb-2">
+              <span class="px-2.5 py-0.5 rounded-md text-xs font-semibold bg-amber-500/10 text-amber-400 border border-amber-500/20">
+                குறள் #{{ kural.kural_no }}
+              </span>
+              <span class="text-xs text-slate-400">{{ kural.paal }}</span>
+            </div>
+            <p class="text-amber-200 font-semibold text-base sm:text-lg mb-2 leading-relaxed">
+              {{ kural.couplet }}
+            </p>
+            <p class="text-slate-300 text-sm mb-1.5"><strong class="text-slate-400">பொருள்:</strong> {{ kural.meaning_ta }}</p>
+            <p class="text-slate-400 text-xs italic"><strong class="not-italic text-slate-400">English:</strong> {{ kural.meaning_en }}</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Counselor Guidance Output -->
+      <div class="bg-gradient-to-b from-slate-800/80 to-slate-800/40 border border-amber-500/30 rounded-2xl p-6 shadow-2xl">
+        <h2 class="text-lg font-semibold text-amber-400 mb-3 flex items-center gap-2">
+          <span>💡</span> வாழ்வியல் வழிகாட்டல் (Mentor Guidance)
+        </h2>
+        <div class="text-slate-200 text-sm sm:text-base leading-relaxed whitespace-pre-line">
+          {{ response.guidance }}
+        </div>
+      </div>
+
+    </div>
+
+  </div>
+
+  <!-- Vue 3 Application Script -->
+  <script>
+    const { createApp, ref } = Vue;
+
+    createApp({
+      setup() {
+        const situation = ref('');
+        const loading = ref(false);
+        const error = ref(null);
+        const response = ref(null);
+
+        const samplePrompts = [
+          "Procrastinating on daily tasks",
+          "Dealing with workplace insult",
+          "Business partner deceit",
+          "Importance of learning"
+        ];
+
+        const fetchGuidance = async () => {
+          if (!situation.value.trim()) return;
+          loading.value = true;
+          error.value = null;
+          response.value = null;
+
+          try {
+            const res = await fetch('http://localhost:5000/api/counsel', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ situation: situation.value, top_k: 2 })
+            });
+
+            if (!res.ok) {
+              const errData = await res.json();
+              throw new Error(errData.message || 'Server responded with an error');
+            }
+
+            const data = await res.json();
+            response.value = data;
+          } catch (err) {
+            error.value = err.message || 'Failed to connect to Flask backend. Make sure the server is running on port 5000.';
+          } finally {
+            loading.value = false;
+          }
+        };
+
+        return {
+          situation,
+          loading,
+          error,
+          response,
+          samplePrompts,
+          fetchGuidance
+        };
+      }
+    }).mount('#app');
+  </script>
+</body>
+</html>

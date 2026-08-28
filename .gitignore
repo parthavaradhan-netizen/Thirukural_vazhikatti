@@ -1,0 +1,24 @@
+# Python Virtual Environments
+venv/
+env/
+ENV/
+.venv/
+
+# Python Bytecode & Cache
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+
+# LanceDB Local Database Files (Generated automatically at runtime)
+lancedb_kural/
+*.lance/
+
+# Streamlit Cache
+.streamlit/
+
+# OS / Editor specifics
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
